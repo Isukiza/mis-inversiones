@@ -168,7 +168,7 @@
                                     <span class="lbl">VL Actual (&euro;)</span>
                                     <div class="flex items-center gap-1">
                                         <input type="number" id="f1_vl" step="any" placeholder="0.0000"
-                                            oninput="calcFondo('f1')" onchange="calcFondo('f1')" class="inp-sm text-violet-200">
+                                            oninput="calcFondo('f1')" onchange="vlActualizado()" class="inp-sm text-violet-200">
                                         <button onclick="marcarTS()" class="btn-ok" style="background:#4c1d95;color:#ddd6fe;">&#10003;</button>
                                     </div>
                                 </div>
@@ -206,7 +206,7 @@
                                     <span class="lbl">VL Actual (&euro;)</span>
                                     <div class="flex items-center gap-1">
                                         <input type="number" id="f2_vl" step="any" placeholder="0.0000"
-                                            oninput="calcFondo('f2')" onchange="calcFondo('f2')" class="inp-sm text-indigo-200">
+                                            oninput="calcFondo('f2')" onchange="vlActualizado()" class="inp-sm text-indigo-200">
                                         <button onclick="marcarTS()" class="btn-ok" style="background:#1e1b4b;color:#c7d2fe;">&#10003;</button>
                                     </div>
                                 </div>
@@ -353,6 +353,7 @@
                                     <span class="mono text-[9px] text-slate-600 uppercase">Total efectivo</span>
                                     <span id="ef_total" class="mono text-lg font-bold text-cyan-300">&mdash;</span>
                                 </div>
+                                <div id="ef_colchon" class="mt-2 pt-2 border-t border-slate-800/60 space-y-1"></div>
                             </div>
                         </div>
                         <div class="mt-4 pt-3 border-t border-slate-800 relative">
@@ -367,10 +368,6 @@
                     <div class="card-header panel-head mb-5">
                         <div class="flex items-center gap-3 flex-1 min-w-0">
                             <h2 class="text-sm font-bold text-rose-300 tracking-widest uppercase">&#128737; Jubilaci&oacute;n EPSV</h2>
-                        </div>
-                        <div class="flex items-center gap-2" onclick="event.stopPropagation()">
-                            <a href="https://www.santanderassetmanagement.es/buscadorproductos/#/detalle?tipo=epsv&codigo=312924"
-                               target="_blank" class="badge bg-rose-950 text-rose-400 hover:bg-rose-900 transition-colors cursor-pointer">VLP &#8599;</a>
                         </div>
                         <button class="collapse-btn" onclick="selectPanel(null)" title="Volver a la distribución" aria-label="Cerrar">✕</button>
                     </div>
@@ -589,7 +586,7 @@
         </div>
     </div>
 
-    <script src="app.js?v=12"></script>
+    <script src="app.js?v=13"></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
