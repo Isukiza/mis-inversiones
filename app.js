@@ -427,6 +427,16 @@ const UI = {
         t.innerText = msg; t.style.opacity = "1";
         setTimeout(() => { t.style.opacity = "0"; }, 2500);
     },
+    updateSnapMsg() {
+        const sm = document.getElementById("snapMsg"); if (!sm) return;
+        const H = State.historial;
+        if (!H || !H.length) { sm.innerText = "Sin snapshots"; sm.style.color = ""; return; }
+        const last = H[H.length - 1];
+        const dias = Math.floor((Date.now() - new Date(last.fecha)) / 864e5);
+        const fStr = new Date(last.fecha).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+        sm.innerText = dias === 0 ? `Último snapshot: hoy ${fStr}` : `Último snapshot: hace ${dias} día${dias !== 1 ? "s" : ""} (${fStr})`;
+        sm.style.color = dias >= 7 ? "#f59e0b" : "";
+    },
 
     toggleCard(id) {
         State.colapsado[id] = !State.colapsado[id];
@@ -582,6 +592,18 @@ const UI = {
         }
         const totalEl = document.getElementById("ef_total");
         if (totalEl) totalEl.innerText = total > 0 ? this.fmt(total) + " €" : "—";
+        // Colchón y desplegable (decisión 09/12/2026: colchón 25.000 € en ABANCA; desplegable = ABANCA + MyInvestor)
+        const COLCHON_ABANCA = 25000;
+        const abanca = parseFloat(document.getElementById("ef_abanca").value) || 0;
+        const myinv  = parseFloat(document.getElementById("ef_myinvestor").value) || 0;
+        const desplegable = Math.max(0, abanca - COLCHON_ABANCA) + myinv;
+        const colEl = document.getElementById("ef_colchon");
+        if (colEl) {
+            let h = `<div class="flex justify-between"><span class="mono text-[11px] text-slate-500">Colchón ABANCA</span><span class="mono text-[11px] text-slate-300">${this.fmt(COLCHON_ABANCA)} €</span></div>`;
+            h += `<div class="flex justify-between"><span class="mono text-[11px] text-slate-500">Desplegable (ABANCA + MyInvestor)</span><span class="mono text-[11px] font-bold text-cyan-300">${this.fmt(desplegable)} €</span></div>`;
+            if (abanca < COLCHON_ABANCA) h += `<div class="mono text-[10px] text-amber-400">ABANCA por debajo del colchón</div>`;
+            colEl.innerHTML = h;
+        }
     },
 
     renderBolsa() {
@@ -664,6 +686,7 @@ const UI = {
     cerrarModal() { document.getElementById("modalBolsa").classList.remove("open"); },
 
     refreshCharts() {
+        this.updateSnapMsg();
         Charts.drawHeaderDonut();
         Charts.drawTreemap();
         Charts.drawSparkline("spark-fondos", "fondos",   Config.COLORES.fondos,   "tip-fondos");
@@ -874,7 +897,8 @@ const Charts = {
             // Motor y lastre: qué cartera ha movido más el saldo en el periodo
             const ref = refAt(30) || H[0];
             const dias = Math.max(1, Math.round((nowT - new Date(ref.fecha)) / DAY));
-            const labels = { bolsa: "Bolsa", fondos: "Fondos", indie: "Indie", epsv: "EPSV", efectivo: "Efectivo" };
+            // Motor y lastre solo con las carteras de inversión; el efectivo es flujo, no rentabilidad
+            const labels = { bolsa: "Bolsa", fondos: "Fondos", indie: "Indie", epsv: "EPSV" };
             const deltas = Object.keys(labels).filter(k => ref[k] > 0).map(k => ({ k, d: (now[k] || 0) - ref[k] }));
             if (deltas.length) {
                 deltas.sort((a, b) => b.d - a.d);
@@ -883,6 +907,11 @@ const Charts = {
                 html += '<div class="pulse-sep"></div>';
                 html += `<div class="pulse-row"><span>Motor · ${dias} d</span>${best.d > 0 ? chip(best) : "<b>—</b>"}</div>`;
                 html += `<div class="pulse-row"><span>Lastre · ${dias} d</span>${worst.d < 0 ? chip(worst) : "<b>—</b>"}</div>`;
+            }
+            // Efectivo aparte: variación por movimientos de dinero, no rentabilidad
+            if (ref.efectivo > 0) {
+                const dEf = (now.efectivo || 0) - ref.efectivo;
+                html += `<div class="pulse-row"><span>Efectivo · ${dias} d</span><span class="${cls(dEf)}"><b>${sgn(dEf)}${UI.fmt(Math.abs(dEf))} €</b><small>movimientos</small></span></div>`;
             }
 
             // Distancia al máximo histórico
@@ -895,7 +924,7 @@ const Charts = {
                 const f = new Date(peak.fecha).toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit", year: "2-digit" });
                 html += `<div class="pulse-row"><span>Máximo</span><span><b class="loss">${UI.fmt(gap)}%</b><small>${UI.fmtK(peak.total)} · ${f}</small></span></div>`;
             }
-            html += '<p class="pulse-note">Variación del saldo: incluye aportaciones y retiradas, no solo rentabilidad.</p>';
+            html += '<p class="pulse-note">Motor y lastre solo cuentan Bolsa, Fondos, Indie y EPSV. El efectivo muestra movimientos de dinero, no rentabilidad.</p>';
             el.innerHTML = html;
         } catch (e) { console.error("[Isukiza] drawPulse:", e); }
     },
@@ -1032,9 +1061,7 @@ const App = {
         Storage.saveHistorial(); UI.refreshCharts(); UI.showToast("Snapshot registrado");
         const card = document.querySelector("header .card");
         if (card) { card.classList.remove("flash"); void card.offsetWidth; card.classList.add("flash"); }
-        const last = State.historial[State.historial.length-1];
-        const ts = new Date(last.fecha).toLocaleString("es-ES", { day:"2-digit", month:"2-digit", year:"2-digit", hour:"2-digit", minute:"2-digit" });
-        const sm = document.getElementById("snapMsg"); if (sm) sm.innerText = "Ultimo: " + ts;
+        UI.updateSnapMsg();
         if (State.colapsado["evolucion"]) UI.updateSummary("evolucion");
     },
 
@@ -1125,6 +1152,7 @@ window.calcEPSV          = ()  => App.calculateAll();
 window.calcEfectivo      = ()  => App.calculateAll();
 window.syncVLP = val => { document.getElementById("vlp").value = val; document.getElementById("vlp_m").value = val; App.calculateAll(); };
 window.marcarTS = () => { document.getElementById("fondosTimestamp").innerText = "VL " + new Date().toLocaleString("es-ES", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" }); Storage.saveData(); };
+window.vlActualizado = () => { window.marcarTS(); App.calculateAll(); };
 window.setTab = tab => { State.tabActiva = tab; ["total","bolsa","fondos","indie","epsv","efectivo"].forEach(t => { const el = document.getElementById(`tab-${t}`); if (el) el.classList.toggle("active", t===tab); }); Charts.drawBigChart(); };
 window.modalSyncCosteToInv = () => { const c = parseFloat(document.getElementById("m_coste").value)||0, n = parseFloat(document.getElementById("m_cant").value)||0; if (c&&n) document.getElementById("m_inv").value = (c*n).toFixed(2); };
 window.modalSyncInvToCoste = () => { const inv = parseFloat(document.getElementById("m_inv").value)||0, n = parseFloat(document.getElementById("m_cant").value)||0; if (inv&&n) document.getElementById("m_coste").value = (inv/n).toFixed(4); };
